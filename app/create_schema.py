@@ -12,6 +12,11 @@ def main() -> None:
 
     Base.metadata.create_all(bind=engine)
 
+    # create_all не добавляет индексы в уже существующие таблицы
+    for table in Base.metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(bind=engine, checkfirst=True)
+
     print("Схема создана.")
     print("Таблицы:")
     for table in Base.metadata.sorted_tables:

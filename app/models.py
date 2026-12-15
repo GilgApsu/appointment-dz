@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Time, ForeignKey, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, Date, Time, ForeignKey, DateTime, Boolean, Index
 from sqlalchemy.orm import declarative_base
 from datetime import datetime, timezone 
 from pydantic import BaseModel, Field
@@ -28,6 +28,9 @@ class Service(Base):
 
 class Slot(Base):
     __tablename__ = "slot"
+    __table_args__ = (
+        Index("ix_slot_specialist_date", "specialist_id", "slot_date"),
+    )
 
     id = Column(Integer, primary_key=True)
     specialist_id = Column(
@@ -47,7 +50,8 @@ class Appointment(Base):
     slot_id = Column(
         Integer,
         ForeignKey("slot.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
     service_id = Column(
         Integer,
