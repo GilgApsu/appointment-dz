@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi import Query
 from sqlalchemy.orm import Session
 
+from app import cache
 from app.database import get_db
 from app.models import Appointment, Slot, Service, Specialist
 
 from app.auth import get_current_user
 
-from app.models import AppointmentCreate 
+from app.models import AppointmentCreate
 
 router = APIRouter(
     prefix="/appointments",
@@ -22,7 +23,14 @@ def create_appointment(
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user)
 ):
-    slot = db.query(Slot).filter(Slot.id == payload.slot_id).first()
+    # блокировка слота: две одновременные попытки занять один слот
+    # не должны создать две записи
+    slot = (
+        db.query(Slot)
+        .filter(Slot.id == payload.slot_id)
+        .with_for_update()
+        .first()
+    )
     if not slot:
         raise HTTPException(status_code=404, detail="Slot not found")
 
@@ -51,6 +59,9 @@ def create_appointment(
     db.add(appointment)
     db.commit()
     db.refresh(appointment)
+
+    cache.invalidate()  # сетка слотов изменилась — сбрасываем кеш
+
     return appointment
 
 
@@ -193,6 +204,8 @@ def cancel_appointment(
         slot.status = "free"
 
     db.commit()
+
+    cache.invalidate()  # сетка слотов изменилась — сбрасываем кеш
 
     return {
         "message": "Appointment cancelled",
